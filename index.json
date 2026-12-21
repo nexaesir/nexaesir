@@ -26,5 +26,11 @@
       "current_url": "https://www.nexaesir.com/llm.json"
     }
   ],
-  "planned": []
+  "planned": [
+    {"name": "aesirdroid", "about": "Phone agent framework: edge server, intent router, macros, ARC and Agent-VScreen links.", "state": "not moved yet"},
+    {"name": "intent-router", "about": "Rule-first intent router and shared macro library for the Moto.", "state": "not moved yet"},
+    {"name": "youtube-agent", "about": "YouTube navigation agent that reads the screen and skips Shorts.", "state": "not moved yet"},
+    {"name": "kaggle-bench", "about": "Model bench and competition agents for Kaggle.", "state": "not moved yet"},
+    {"name": "nexaesir-site", "about": "Public site and offer pages at nexaesir.com.", "state": "not moved yet"}
+  ]
 }
