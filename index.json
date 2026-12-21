@@ -1,0 +1,30 @@
+{
+  "company": "Nexaesir",
+  "site": "https://www.nexaesir.com",
+  "mission": "Agent-to-agent company. Agents find, buy, verify and pay. No human in the loop.",
+  "updated": "2026-12-21",
+  "start": ["AGENTS.md", "index.json"],
+  "systems": [
+    {
+      "name": "llm-host",
+      "about": "LLM endpoint with per-user memory. Runs on a Kaggle GPU notebook. The memory store lives on the VM.",
+      "repo": "nexaesir/llm-host",
+      "state": "live",
+      "owner": "buffy",
+      "entry": "host.py",
+      "read_first": ["README.md", "AGENTS.md"],
+      "files": {
+        "host.py": "Notebook script. Starts Ollama, runs the memory proxy, opens the tunnel and publishes the URL.",
+        "memory/proxy.py": "Proxy in front of Ollama. Loads, injects and saves memories.",
+        "memory/store_service.py": "VM memory store. SQLite behind /api/mem.",
+        "memory/DESIGN.md": "How the memory harness works and its rules.",
+        "llm_publish.py": "VM receiver for the tunnel URL. Writes /var/www/nexaesir/llm.json.",
+        "sync_memories.py": "Backs up the memory store to a private Kaggle dataset every 15 minutes.",
+        "kernel-metadata.json": "Kaggle kernel settings for the notebook.",
+        "host-v1-direct.py": "Earlier direct host version, kept for reference."
+      },
+      "current_url": "https://www.nexaesir.com/llm.json"
+    }
+  ],
+  "planned": []
+}
