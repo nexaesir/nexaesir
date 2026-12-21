@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "org": "nexaesir",
+  "updated": "2026-12-21",
+  "mission": "Nexaesir is an agent-to-agent company. Every system here is made so another agent can find it, run it, check it and pay for it with no human in the loop.",
+  "start": ["AGENTS.md", "README.md", "index.json"],
+  "systems": [
+    {
+      "id": "llm-host",
+      "repo": "https://github.com/nexaesir/llm-host",
+      "what": "OpenAI-style chat endpoint with a memory store, served from a Kaggle GPU kernel through a Cloudflare tunnel. Agents read the current tunnel URL from llm.json.",
+      "state": "built-and-proven",
+      "state_note": "Proven live several times on 2026-12-20. On 2026-12-21 02:40 PT the tunnel in llm.json did not answer; the Kaggle kernel needs a restart.",
+      "entry": "host.py",
+      "entry_doc": "AGENTS.md",
+      "url": "https://www.nexaesir.com/llm.json",
+      "operate": {
+        "start": "Upload host.py and kernel-metadata.json to the Kaggle kernel felipearroyo619/nexaesir-llm-host and run it. It starts Ollama, the memory proxy and a tunnel, then publishes the URL to llm.json.",
+        "check": "Read https://www.nexaesir.com/llm.json. Call GET <url>/v1/models. A JSON model list means the host is alive. The memory store answers at https://www.nexaesir.com/api/mem/<user> with the X-Token header.",
+        "stop": "Stop the Kaggle kernel.",
+        "needs": "Kaggle account with GPU hours. Secret LLM_PUBLISH_TOKEN on the Kaggle kernel and on the VM. VM services llm-publish and llm-memory."
+      },
+      "files": {
+        "README.md": "What it is, the flow, and how to run it.",
+        "AGENTS.md": "How to operate it: start, check, stop, needs, gaps.",
+        "host.py": "Kaggle kernel entry. Installs and runs Ollama, the memory proxy and the tunnel, publishes the URL.",
+        "host-v1-direct.py": "Older entry without the memory proxy. Kept for rollback.",
+        "memory/proxy.py": "Proxy in front of Ollama: loads memories, injects them, extracts new facts.",
+        "memory/store_service.py": "Memory store on the VM: SQLite plus HTTPS API.",
+        "memory/DESIGN.md": "Why the memory store exists and how it works.",
+        "llm_publish.py": "VM receiver for the tunnel URL. Writes llm.json.",
+        "sync_memories.py": "Backup of the memory database to a private Kaggle dataset every 15 minutes.",
+        "kernel-metadata.json": "Kaggle kernel definition."
+      }
+    },
+    {
+      "id": "cdp-tools",
+      "repo": "https://github.com/nexaesir/cdp-tools",
+      "what": "Raw Chrome DevTools Protocol tools. Open a page, read its title and URL, or run a full observed browser session. No Puppeteer, no Playwright.",
+      "state": "ready",
+      "state_note": "The minimal client was proven on the Moto with headless Chromium. The full harness ran on the laptop cdp_tools project. On 2026-12-21 only its demo mode was checked here.",
+      "entry": "cdp_open.py",
+      "entry_doc": "AGENTS.md",
+      "operate": {
+        "start": "python3 cdp_open.py https://example.com opens a page with the minimal client. python3 harness/raw_cdp_browser.py --port 9222 --target-url https://example.com runs a full session.",
+        "check": "python3 harness/raw_cdp_browser.py --port 9222 --demo prints the plan and the browser it found, without launching anything.",
+        "stop": "The minimal client closes its tab when done. Close the full harness with Ctrl-C or end its session timer.",
+        "needs": "Python 3.9 or newer. A Chromium or Chrome binary (CHROMIUM_BIN or on PATH). The full harness also uses optional helper files from the laptop cdp_tools project and skips the layers it cannot find."
+      },
+      "files": {
+        "README.md": "Which tool to use and why.",
+        "AGENTS.md": "How to operate: start, check, stop, needs, gaps.",
+        "cdp.py": "Minimal stdlib raw CDP client. Opens a URL, waits for load, returns title and final URL.",
+        "cdp_open.py": "Command line for the minimal client. Prints one JSON line.",
+        "harness/raw_cdp_browser.py": "Full harness. Launches Chrome on a chosen port, adds a log tab, follows navigation and loads optional layers.",
+        "harness/README.md": "Flags, outputs and optional layers of the harness."
+      }
+    },
+    {
+      "id": "site",
+      "repo": "https://github.com/nexaesir/site",
+      "what": "The public Nexaesir offer page at https://www.nexaesir.com. It sells the 24-Hour Bug Pass and links to the live Stripe checkout.",
+      "state": "live",
+      "state_note": "https://www.nexaesir.com answers 200 on 2026-12-21.",
+      "entry": "offer/index.html",
+      "entry_doc": "AGENTS.md",
+      "url": "https://www.nexaesir.com",
+      "operate": {
+        "start": "Copy offer/index.html to /var/www/nexaesir/index.html on the VM. Caddy serves the folder over HTTPS.",
+        "check": "curl -I https://www.nexaesir.com returns 200.",
+        "stop": "Nothing to stop. It is a static page.",
+        "needs": "VM Caddy with a TLS certificate for nexaesir.com and www.nexaesir.com."
+      },
+      "files": {
+        "README.md": "What the page says and where it lives.",
+        "AGENTS.md": "How to change and check the page.",
+        "offer/index.html": "The live page."
+      }
+    }
+  ],
+  "planned": [
+    {"repo": "aesirdroid", "what": "Headless Android node: edge daemon, MCP, macros, OTP events. Source on the VM; needs a secret sweep before upload."},
+    {"repo": "intent-router", "what": "Rule-first intent router with a shared macro library. Source on the Moto and the VM; needs a secret sweep before upload."},
+    {"repo": "youtube-agent", "what": "YouTube navigation agent on the phone. Source on the VM; needs a secret sweep before upload."}
+  ],
+  "not_here": "Kaggle competition notebooks and experiments stay on Kaggle under the player's profile. They are not Nexaesir systems."
+}
