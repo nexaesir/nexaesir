@@ -1,10 +1,60 @@
 {
   "schema": 1,
   "org": "nexaesir",
-  "updated": "2026-12-21",
-  "mission": "Nexaesir is an agent-to-agent company. Every system here is made so another agent can find it, run it, check it and pay for it with no human in the loop.",
+  "updated": "2026-12-24",
+  "mission": "Nexaesir is an agent-to-agent company. Every system here is made so another agent can find it, run it, check it and pay for it with no human in the loop. Today it also sells one human-run service: the 24-Hour Bug Pass.",
   "start": ["AGENTS.md", "README.md", "index.json"],
   "systems": [
+    {
+      "id": "bugpass-backend",
+      "repo": "https://github.com/nexaesir/bugpass-backend",
+      "what": "Backend for the 24-Hour Bug Pass: checkout intake, order status lookup with an unguessable token, manual payment rail (Square and payment link), ops CLI to mark an order paid and attach the report. FastAPI, SQLite, 63 tests.",
+      "state": "live",
+      "state_note": "Deployed on the VM on 2026-12-23, head 9f81c2b. /ready, /v1/payment-rail, /health and /checkout.html answer 200. Revenue so far: $0, no paid order yet.",
+      "entry": "app/main.py",
+      "entry_doc": "AGENTS.md",
+      "url": "https://nexaesir.com/checkout.html",
+      "operate": {
+        "start": "On the VM: systemctl status nexaesir (port 127.0.0.1:8010, behind Caddy).",
+        "check": "curl -I https://nexaesir.com/ready returns 200.",
+        "stop": "systemctl stop nexaesir on the VM.",
+        "needs": "Config in /etc/nexaesir/config.env, SQLite at /var/lib/nexaesir/nexaesir.sqlite3. Square payment link https://square.link/u/kes540ZX with custom field Order reference BP."
+      },
+      "files": {"README.md": "What it is and how to run it locally.", "AGENTS.md": "How to operate: start, check, stop, needs, gaps."}
+    },
+    {
+      "id": "bugpass-engine",
+      "repo": "https://github.com/nexaesir/bugpass-engine",
+      "what": "Delivery engine for the 24-Hour Bug Pass: desktop Chromium scanner over CDP, Android phone runner over adb, triage, and the report.v1 generator that writes JSON, HTML, PDF and a buyer summary from one data file.",
+      "state": "built",
+      "state_note": "Finished 2026-12-22: 38 tests pass, demo pass finds 14 confirmed bugs in 116 s and validates against the live report.v1 schema. The phone lane is unit-tested only; it has not yet run on a real phone. The GitHub repo is created but still empty; the code is staged as a git bundle in the build workspace.",
+      "entry": "qa/run-pass.sh",
+      "entry_doc": "RUNBOOK.md",
+      "operate": {
+        "start": "bash qa/run-pass.sh <flows-file> <output-dir>",
+        "check": "python3 -m unittest discover -s qa/tests (expect 38 pass) and python3 qa/validate_report.py --report-dir sample-report --schema https://nexaesir.com/schemas/report.v1.json.",
+        "stop": "It exits when the pass finishes.",
+        "needs": "Python 3 with Playwright Chromium for the desktop lane; adb and a real Android phone for the phone lane (device address host:port). Buyer staging URL and a test account for a real pass."
+      },
+      "files": {"README.md": "What the engine is and which lane to use.", "RUNBOOK.md": "How to deliver one paid pass end to end.", "qa/flows.yaml": "Demo flows and flow options."}
+    },
+    {
+      "id": "site",
+      "repo": "https://github.com/nexaesir/site",
+      "what": "The public Nexaesir site at https://www.nexaesir.com. It sells the 24-Hour Bug Pass: $300 flat, 5 core flows on a real Android phone, desktop checks, report in 24 hours, refund or credit plus free retest under 3 real bugs. Checkout runs on Square.",
+      "state": "live",
+      "state_note": "https://nexaesir.com answers 200. Checkout page live; test order BP-R3QL3M at $300.00 was created on 2026-12-23 with no payment. Revenue so far: $0.",
+      "entry": "index.html",
+      "entry_doc": "AGENTS.md",
+      "url": "https://nexaesir.com",
+      "operate": {
+        "start": "Copy the site files to /var/www/nexaesir on the VM. Caddy serves the folder over HTTPS.",
+        "check": "curl -I https://nexaesir.com returns 200; curl -I https://nexaesir.com/checkout.html returns 200.",
+        "stop": "Nothing to stop. It is a static site.",
+        "needs": "VM Caddy with a TLS certificate for nexaesir.com and www.nexaesir.com. The backend on 127.0.0.1:8010 for checkout and status."
+      },
+      "files": {"README.md": "What the site says and where it lives.", "AGENTS.md": "How to change and check the site.", "index.html": "The home page."}
+    },
     {
       "id": "llm-host",
       "repo": "https://github.com/nexaesir/llm-host",
@@ -16,22 +66,11 @@
       "url": "https://www.nexaesir.com/llm.json",
       "operate": {
         "start": "Upload host.py and kernel-metadata.json to the Kaggle kernel felipearroyo619/nexaesir-llm-host and run it. It starts Ollama, the memory proxy and a tunnel, then publishes the URL to llm.json.",
-        "check": "Read https://www.nexaesir.com/llm.json. Call GET <url>/v1/models. A JSON model list means the host is alive. The memory store answers at https://www.nexaesir.com/api/mem/<user> with the X-Token header.",
+        "check": "Read https://www.nexaesir.com/llm.json. Call GET <url>/v1/models. A JSON model list means the host is alive.",
         "stop": "Stop the Kaggle kernel.",
         "needs": "Kaggle account with GPU hours. Secret LLM_PUBLISH_TOKEN on the Kaggle kernel and on the VM. VM services llm-publish and llm-memory."
       },
-      "files": {
-        "README.md": "What it is, the flow, and how to run it.",
-        "AGENTS.md": "How to operate it: start, check, stop, needs, gaps.",
-        "host.py": "Kaggle kernel entry. Installs and runs Ollama, the memory proxy and the tunnel, publishes the URL.",
-        "host-v1-direct.py": "Older entry without the memory proxy. Kept for rollback.",
-        "memory/proxy.py": "Proxy in front of Ollama: loads memories, injects them, extracts new facts.",
-        "memory/store_service.py": "Memory store on the VM: SQLite plus HTTPS API.",
-        "memory/DESIGN.md": "Why the memory store exists and how it works.",
-        "llm_publish.py": "VM receiver for the tunnel URL. Writes llm.json.",
-        "sync_memories.py": "Backup of the memory database to a private Kaggle dataset every 15 minutes.",
-        "kernel-metadata.json": "Kaggle kernel definition."
-      }
+      "files": {"README.md": "What it is, the flow, and how to run it.", "AGENTS.md": "How to operate it: start, check, stop, needs, gaps.", "host.py": "Kaggle kernel entry."}
     },
     {
       "id": "cdp-tools",
@@ -42,40 +81,12 @@
       "entry": "cdp_open.py",
       "entry_doc": "AGENTS.md",
       "operate": {
-        "start": "python3 cdp_open.py https://example.com opens a page with the minimal client. python3 harness/raw_cdp_browser.py --port 9222 --target-url https://example.com runs a full session.",
-        "check": "python3 harness/raw_cdp_browser.py --port 9222 --demo prints the plan and the browser it found, without launching anything.",
-        "stop": "The minimal client closes its tab when done. Close the full harness with Ctrl-C or end its session timer.",
-        "needs": "Python 3.9 or newer. A Chromium or Chrome binary (CHROMIUM_BIN or on PATH). The full harness also uses optional helper files from the laptop cdp_tools project and skips the layers it cannot find."
+        "start": "python3 cdp_open.py https://example.com opens a page with the minimal client.",
+        "check": "python3 harness/raw_cdp_browser.py --port 9222 --demo prints the plan and the browser it found.",
+        "stop": "The minimal client closes its tab when done. Close the full harness with Ctrl-C.",
+        "needs": "Python 3.9 or newer. A Chromium or Chrome binary (CHROMIUM_BIN or on PATH)."
       },
-      "files": {
-        "README.md": "Which tool to use and why.",
-        "AGENTS.md": "How to operate: start, check, stop, needs, gaps.",
-        "cdp.py": "Minimal stdlib raw CDP client. Opens a URL, waits for load, returns title and final URL.",
-        "cdp_open.py": "Command line for the minimal client. Prints one JSON line.",
-        "harness/raw_cdp_browser.py": "Full harness. Launches Chrome on a chosen port, adds a log tab, follows navigation and loads optional layers.",
-        "harness/README.md": "Flags, outputs and optional layers of the harness."
-      }
-    },
-    {
-      "id": "site",
-      "repo": "https://github.com/nexaesir/site",
-      "what": "The public Nexaesir offer page at https://www.nexaesir.com. It sells the 24-Hour Bug Pass and links to the live Stripe checkout.",
-      "state": "live",
-      "state_note": "https://www.nexaesir.com answers 200 on 2026-12-21.",
-      "entry": "offer/index.html",
-      "entry_doc": "AGENTS.md",
-      "url": "https://www.nexaesir.com",
-      "operate": {
-        "start": "Copy offer/index.html to /var/www/nexaesir/index.html on the VM. Caddy serves the folder over HTTPS.",
-        "check": "curl -I https://www.nexaesir.com returns 200.",
-        "stop": "Nothing to stop. It is a static page.",
-        "needs": "VM Caddy with a TLS certificate for nexaesir.com and www.nexaesir.com."
-      },
-      "files": {
-        "README.md": "What the page says and where it lives.",
-        "AGENTS.md": "How to change and check the page.",
-        "offer/index.html": "The live page."
-      }
+      "files": {"README.md": "Which tool to use and why", "AGENTS.md": "How to operate: start, check, stop, needs, gaps.", "cdp_open.py": "Command line for the minimal client."}
     }
   ],
   "planned": [
